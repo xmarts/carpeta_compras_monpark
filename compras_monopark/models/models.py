@@ -1,49 +1,35 @@
 # -*- coding: utf-8 -*-
 
-from odoo import models, fields, api
-from odoo.exceptions import ValidationError
+from odoo import models, fields
+
 
 class PurchaseOrder(models.Model):
-	_inherit = "purchase.order"
+    _inherit = "purchase.order"
 
-	compra_tipo = fields.Selection(selection=[('nacional', 'Nacional'),('internacional', 'Internacional')], string="Tipo de compra")
-	prueba = fields.Char(string="Referencia interna")
-	desea_ref_banco = fields.Boolean(string="Desea agregar la referencia del banco", default=False)
-	ref_banco = fields.Char(string="Referencia del banco")
-	fecha_prevista = fields.Datetime(related="write_date", string="Fecha prevista")
-	name = fields.Char('Pedir referencia', required=True, index=True, copy=False, default='Nuevo')
+    compra_tipo = fields.Selection(
+        selection=[('nacional', 'Nacional'), ('internacional', 'Internacional')],
+        string="Tipo de compra",
+    )
+    prueba = fields.Char(string="Referencia interna")
+    desea_ref_banco = fields.Boolean(
+        string="Desea agregar la referencia del banco",
+        default=False,
+    )
+    ref_banco = fields.Char(string="Referencia del banco")
+    fecha_prevista = fields.Datetime(related="write_date", string="Fecha prevista")
 
-	@api.onchange('partner_ref')
-	def _function_factura(self):
-		for record in self:
-			if record.partner_ref:
-				if record.partner_ref != "":
-					obj_pur_order = self.env['purchase.order'].search([('partner_ref', '=', self.partner_ref)])
-					if obj_pur_order:
-						raise ValidationError('La factura de proveedor ' + self.partner_ref + ' ya esta registrada para el mismo proveedor.')
-						
+    # 19.0-neutralized: lógica deshabilitada hasta decisión final del cliente en rama 19.0.
+    # - Redefinición de `name`: cubierta por el estándar en 19.
+    # - `_function_factura` (@api.onchange('partner_ref')): en 19 existe `duplicated_order_ids`.
 
 
 class PurchaseOrderLine(models.Model):
-	_inherit = "purchase.order.line"
+    _inherit = "purchase.order.line"
 
-	imagen_producto = fields.Binary(compute="_get_imagen")
+    # 19.0-neutralized: campo no almacenado conservado como related sin lógica por si
+    # alguna vista o reporte en BD lo referencia.
+    imagen_producto = fields.Image(related="product_id.image_512", string="Imagen")
 
-	@api.onchange('product_id')
-	def _get_imagen(self):
-		for line in self:
-			if line.product_id:
-				line.imagen_producto = line.product_id.image_512
-			else:
-				line.imagen_producto = False
 
-class AccountIncoterms(models.Model):
-	_inherit  = 'account.incoterms'
-
-	@api.model
-	def name_get(self):
-		result = []
-		for record in self:
-			record_name = str(record.code)
-			result.append((record.id, record_name))
-		return result
+# 19.0-neutralized: `AccountIncoterms.name_get` removido en Odoo 17+ (reemplazado por
+# `_compute_display_name`). Se omite hasta confirmar con el cliente si lo requiere en 19.0.
